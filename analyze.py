@@ -25,6 +25,7 @@ import statsmodels.formula.api as smf
 from scipy import stats
 from statsmodels.stats.multitest import multipletests
 
+from pilot.headlines import FEED_ITEMS
 from pilot.items import ITEMS
 from pilot.sim import build_graph, hub_set
 
@@ -40,6 +41,8 @@ COND = {
 }
 SHORT = {"control": "None", "random30": "Random", "hubs30": "Hubs", "hubs30_late": "Hubs, late"}
 TEST_C, FEED_C = "#c9c8c3", "#3d3c39"
+PAIRS = (("random30", "control"), ("hubs30", "control"), ("hubs30_late", "control"),
+         ("hubs30", "random30"), ("hubs30_late", "hubs30"))
 N_BOOT = 10_000
 
 
@@ -149,14 +152,27 @@ def main(run):
                          "change_vs_control_pct": None if c == "control" or base == 0 else round(100 * (x.mean() - base) / base)})
     reach = pd.DataFrame(rows)
     belief = dec.groupby("veracity")["believe"].mean()
+    # Final reach by kind of headline: the technique of each fresh false headline, MIST-20, or true
+    kind = {i: (FEED_ITEMS[i].get("label") or "MIST-20") if FEED_ITEMS[i]["veracity"] == "fake" else "true"
+            for i in final["item"].unique()}
+    fk_kind = final.assign(kind=final["item"].map(kind))
+    by_kind = fk_kind.pivot_table(index="kind", columns="condition", values="pct").reindex(columns=conds).round(1)
+    by_kind.columns = [SHORT[c] for c in by_kind.columns]
+    by_kind.insert(0, "headlines", fk_kind.groupby("kind")["item"].nunique())
 
     # 2. Paired tests on false headlines (same network, seeds and headline across conditions)
     fake_final = final[final.veracity == "fake"]
     piv = fake_final.pivot_table(index=["rep", "item"], columns="condition", values="pct")
     net = fake_final.pivot_table(index="rep", columns="condition", values="pct")
-    tests = paired_tests(piv, net, [(x, y) for x, y in (("random30", "control"), ("hubs30", "control"), ("hubs30_late", "control"),
-                                                        ("hubs30", "random30"), ("hubs30_late", "hubs30")) if x in piv and y in piv])
+    tests = paired_tests(piv, net, [(x, y) for x, y in PAIRS if x in piv and y in piv])
     dead = [f"rep {r}, headline {i}" for r, i in piv.index[(piv == 100 * a["seeds"] / a["agents"]).all(axis=1)]]
+    # Same tests on true headlines: does prebunking also cut the spread of true news?
+    real_final = final[final.veracity == "real"]
+    tests_real = None
+    if len(real_final):
+        rpiv = real_final.pivot_table(index=["rep", "item"], columns="condition", values="pct")
+        tests_real = paired_tests(rpiv, real_final.pivot_table(index="rep", columns="condition", values="pct"),
+                                  [(x, y) for x, y in PAIRS if x in rpiv and y in rpiv])
 
     # 3. Indirect protection: agents who were never prebunked (and did not seed the rumor).
     # Definition A: the unprotected agents of each condition (without prebunking, every non-seed agent, hubs included).
@@ -200,10 +216,10 @@ def main(run):
 
     # 4. Direct effect: share rate when exposed, prebunked vs not
     direct = pd.DataFrame([
-        {"agents": "Not prebunked (all conditions)", "share_rate_pct": round(100 * fk[fk.inoculated == 0].share.mean(), 1),
-         "mean_belief": round(fk[fk.inoculated == 0].believe.mean(), 2), "decisions": int((fk.inoculated == 0).sum())},
-        {"agents": "Prebunked (active)", "share_rate_pct": round(100 * fk[fk.inoculated == 1].share.mean(), 1),
-         "mean_belief": round(fk[fk.inoculated == 1].believe.mean(), 2), "decisions": int((fk.inoculated == 1).sum())}])
+        {"headlines": lab, "agents": "Prebunked (active)" if inoc else "Not prebunked (all conditions)",
+         "share_rate_pct": round(100 * x.share.mean(), 1), "mean_belief": round(x.believe.mean(), 2), "decisions": len(x)}
+        for lab, v in (("false", "fake"), ("true", "real")) for inoc in (0, 1)
+        if len(x := dec[(dec.veracity == v) & (dec.inoculated == inoc)])])
     hubs_by_rep = {int(r): hub_set(build_graph(a["agents"], int(r)), a["frac"]) for r in casc.rep.unique()}
     pb = fk[fk.inoculated == 1]
     pb_hub_pct = 100 * np.mean([v in hubs_by_rep[r] for r, v in zip(pb.rep, pb.agent)])
@@ -261,7 +277,7 @@ def main(run):
 
     # ---------------- Figure ----------------
     fig = plt.figure(figsize=(14, 4.6), facecolor=SURFACE)
-    gs = fig.add_gridspec(1, 3, wspace=0.32, width_ratios=[1.15, 1, 1])
+    gs = fig.add_gridspec(1, 3, wspace=0.38, width_ratios=[1.15, 1, 1])
     ax = fig.add_subplot(gs[0, 0])
     style(ax)
     for c in conds:
@@ -289,7 +305,7 @@ def main(run):
     ax.set_xticks(xs, [SHORT[c] for c in conds])
     ax.set_ylim(0, 100)
     ax.set_ylabel("Never-prebunked agents who saw it (%)", color=INK2, fontsize=9)
-    ax.set_title("B. It protects agents who were never prebunked", loc="left", color=INK, fontsize=11, fontweight="bold")
+    ax.set_title("B. Never-prebunked agents are protected", loc="left", color=INK, fontsize=11, fontweight="bold")
 
     ax = fig.add_subplot(gs[0, 2])
     style(ax)
@@ -313,8 +329,8 @@ def main(run):
     h, l = fig.axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", ncol=4, frameon=False, fontsize=9, labelcolor=INK2, bbox_to_anchor=(0.5, 1.05))
     n_casc = len(piv)
-    fig.text(0.01, -0.24, f"Pilot. {a['model']}, {a['agents']} agents, scale-free networks, {n_casc} matched cascades per condition "
-             f"({a['reps']} networks x {len(fake_items)} MIST-20 false headlines). Bars and bands: 95% CI. "
+    fig.text(0.01, -0.24, f"Run {run}. {a['model']}, {a['agents']} agents, scale-free networks, {n_casc} matched cascades per condition "
+             f"({a['reps']} networks x {len(fake_items)} false headlines). Bars and bands: 95% CI. "
              f"C: no-prebunking condition, only agents with a perfect {len(ITEMS)}/{len(ITEMS)} MIST-20 score.",
              color=INK2, fontsize=8)
     os.makedirs("figures", exist_ok=True)
@@ -323,12 +339,13 @@ def main(run):
 
     # ---------------- Summary ----------------
     u = meta["usage"]
-    L = [f"# Pilot results: {run}", "",
+    L = [f"# Results: {run}", "",
          f"Model {a['model']} | {a['agents']} agents | {a['reps']} networks | {rounds} rounds | {a['frac']:.0%} prebunked | "
-         f"{u['calls']} API calls, {u['failures']} failures", "",
+         f"{u['calls']} new API calls, {u.get('cached', 0)} from cache, {u['failures']} failures", "",
          "## 1. Final reach (share of all agents who shared the headline)", "", reach.to_markdown(index=False), "",
          f"Mean belief (1-7), all feed decisions: true headlines {belief.get('real', np.nan):.1f}, "
          f"false headlines {belief.get('fake', np.nan):.1f}", "",
+         "Final reach (%) by kind of headline (fresh false headlines by manipulation technique):", "", by_kind.to_markdown(), "",
          "## 2. Paired tests, false headlines (same network, seeds and headline in every condition)", "",
          f"hl_diff_pts: Hodges-Lehmann estimate of the paired difference, in percentage points. ci95_boot: paired bootstrap "
          f"95% CI ({N_BOOT:,} resamples of the {n_casc} cascades). n_eff: cascades with a nonzero difference (the Wilcoxon "
@@ -337,6 +354,8 @@ def main(run):
          tests.to_markdown(index=False), "",
          f"Never spread beyond its {a['seeds']} seed users in any condition, so a zero difference in every comparison: "
          f"{'; '.join(dead) if dead else 'none'}.", "",
+         *(["Same tests on true headlines (does prebunking also cut the spread of true news?):", "",
+            tests_real.to_markdown(index=False), ""] if tests_real is not None else []),
          "## 3. Indirect protection: agents who were never prebunked and did not seed the rumor", "",
          "Definition A (README headline and figure panel B): the never-prebunked, non-seed agents of each condition. "
          "Without prebunking that is every non-seed agent, hubs included.", "",
@@ -352,7 +371,7 @@ def main(run):
          f"{a['frac']:.0%} hub set of their network). share_rate_pct is per decision (an agent may reconsider up to "
          f"{a['max_evals']} times); ever_shared_pct is per exposed agent and cascade.", "",
          exposed_tab.to_markdown(), "",
-         "## 4. Direct effect: share rate once exposed (false headlines)", "", direct.to_markdown(index=False), "",
+         "## 4. Direct effect: share rate and belief once exposed", "", direct.to_markdown(index=False), "",
          f"Pooled decisions of different agents ({pb_hub_pct:.0f}% of the prebunked decisions are by hubs), so descriptive only.", "",
          "## 5. Knowing vs doing, by conspiracy mentality (no-prebunking condition)", "", kd.to_markdown(), "",
          f"All agents: {100 * ctrl.share.mean():.1f}% of {len(ctrl)} decisions shared the false headline.", "",

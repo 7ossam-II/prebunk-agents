@@ -5,8 +5,10 @@ __pycache__/
 results/cache_*.sqlite
 results/*
 !results/pilot/
+!results/fresh_full/
 figures/*
 !figures/pilot_overview.png
+!figures/fresh_full_overview.png
 CLAUDE.md
 *.zip
 HANDOFF-COWORK.md

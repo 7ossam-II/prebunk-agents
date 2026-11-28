@@ -1,6 +1,6 @@
-# Pilot results: pilot
+# Results: pilot
 
-Model deepseek-flash | 100 agents | 3 networks | 8 rounds | 30% prebunked | 2946 API calls, 0 failures
+Model deepseek-flash | 100 agents | 3 networks | 8 rounds | 30% prebunked | 2946 new API calls, 442 from cache, 0 failures
 
 ## 1. Final reach (share of all agents who shared the headline)
 
@@ -17,6 +17,13 @@ Model deepseek-flash | 100 agents | 3 networks | 8 rounds | 30% prebunked | 2946
 
 Mean belief (1-7), all feed decisions: true headlines 5.2, false headlines 3.4
 
+Final reach (%) by kind of headline (fresh false headlines by manipulation technique):
+
+| kind    |   headlines |   None |   Random |   Hubs |   Hubs, late |
+|:--------|------------:|-------:|---------:|-------:|-------------:|
+| MIST-20 |           3 |   22   |     13   |    9.1 |         16.3 |
+| true    |           3 |    3.9 |      3.4 |    4.3 |          3.9 |
+
 ## 2. Paired tests, false headlines (same network, seeds and headline in every condition)
 
 hl_diff_pts: Hodges-Lehmann estimate of the paired difference, in percentage points. ci95_boot: paired bootstrap 95% CI (10,000 resamples of the 9 cascades). n_eff: cascades with a nonzero difference (the Wilcoxon test drops ties). holm_p: Holm-adjusted across the 5 tests. by_network: difference of the means over the 3 headlines of each network, a direction check only.
@@ -30,6 +37,16 @@ hl_diff_pts: Hodges-Lehmann estimate of the paired difference, in percentage poi
 | 30% hubs prebunked late (round 3) vs 30% hubs prebunked |           8   | [+1.0, +11.5] | 0/9        |       7 |       0.016  |    0.047 | +17.0, +2.7, +2.0  | 0/3              |
 
 Never spread beyond its 3 seed users in any condition, so a zero difference in every comparison: rep 1, headline F.
+
+Same tests on true headlines (does prebunking also cut the spread of true news?):
+
+| comparison                                              |   hl_diff_pts | ci95_boot    | lower_in   |   n_eff |   wilcoxon_p |   holm_p | by_network       | networks_lower   |
+|:--------------------------------------------------------|--------------:|:-------------|:-----------|--------:|-------------:|---------:|:-----------------|:-----------------|
+| 30% random users prebunked vs no prebunking             |          -0.5 | [-1.0, +0.0] | 4/9        |       5 |         0.31 |        1 | -0.7, -1.0, +0.3 | 2/3              |
+| 30% hubs prebunked vs no prebunking                     |           0   | [+0.0, +1.5] | 1/9        |       4 |         0.5  |        1 | +0.7, +0.7, +0.0 | 0/3              |
+| 30% hubs prebunked late (round 3) vs no prebunking      |           0   | [-1.5, +1.5] | 2/9        |       3 |         1    |        1 | -1.0, +1.0, +0.0 | 1/3              |
+| 30% hubs prebunked vs 30% random users prebunked        |           0.5 | [+0.0, +2.0] | 1/9        |       5 |         0.25 |        1 | +1.3, +1.7, -0.3 | 1/3              |
+| 30% hubs prebunked late (round 3) vs 30% hubs prebunked |           0   | [-2.0, +0.0] | 2/9        |       3 |         0.75 |        1 | -1.7, +0.3, +0.0 | 1/3              |
 
 ## 3. Indirect protection: agents who were never prebunked and did not seed the rumor
 
@@ -74,12 +91,14 @@ Share rate once exposed, same agents in both conditions (false headlines; non-se
 | No prebunking      |             16.4 |         525 |              21.8 |       394 |
 | 30% hubs prebunked |             14.8 |         210 |              17.7 |       175 |
 
-## 4. Direct effect: share rate once exposed (false headlines)
+## 4. Direct effect: share rate and belief once exposed
 
-| agents                         |   share_rate_pct |   mean_belief |   decisions |
-|:-------------------------------|-----------------:|--------------:|------------:|
-| Not prebunked (all conditions) |             18.8 |          3.44 |        2037 |
-| Prebunked (active)             |             10.4 |          3.27 |         520 |
+| headlines   | agents                         |   share_rate_pct |   mean_belief |   decisions |
+|:------------|:-------------------------------|-----------------:|--------------:|------------:|
+| false       | Not prebunked (all conditions) |             18.8 |          3.44 |        2037 |
+| false       | Prebunked (active)             |             10.4 |          3.27 |         520 |
+| true        | Not prebunked (all conditions) |              5   |          5.14 |         476 |
+| true        | Prebunked (active)             |              5.2 |          5.48 |         155 |
 
 Pooled decisions of different agents (81% of the prebunked decisions are by hubs), so descriptive only.
 
