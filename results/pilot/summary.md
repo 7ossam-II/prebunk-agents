@@ -42,11 +42,11 @@ Same tests on true headlines (does prebunking also cut the spread of true news?)
 
 | comparison                                              |   hl_diff_pts | ci95_boot    | lower_in   |   n_eff |   wilcoxon_p |   holm_p | by_network       | networks_lower   |
 |:--------------------------------------------------------|--------------:|:-------------|:-----------|--------:|-------------:|---------:|:-----------------|:-----------------|
-| 30% random users prebunked vs no prebunking             |          -0.5 | [-1.0, +0.0] | 4/9        |       5 |         0.31 |        1 | -0.7, -1.0, +0.3 | 2/3              |
-| 30% hubs prebunked vs no prebunking                     |           0   | [+0.0, +1.5] | 1/9        |       4 |         0.5  |        1 | +0.7, +0.7, +0.0 | 0/3              |
-| 30% hubs prebunked late (round 3) vs no prebunking      |           0   | [-1.5, +1.5] | 2/9        |       3 |         1    |        1 | -1.0, +1.0, +0.0 | 1/3              |
-| 30% hubs prebunked vs 30% random users prebunked        |           0.5 | [+0.0, +2.0] | 1/9        |       5 |         0.25 |        1 | +1.3, +1.7, -0.3 | 1/3              |
-| 30% hubs prebunked late (round 3) vs 30% hubs prebunked |           0   | [-2.0, +0.0] | 2/9        |       3 |         0.75 |        1 | -1.7, +0.3, +0.0 | 1/3              |
+| 30% random users prebunked vs no prebunking             |          -0.5 | [-1.0, +0.0] | 4/9        |       5 |         0.31 |     1    | -0.7, -1.0, +0.3 | 2/3              |
+| 30% hubs prebunked vs no prebunking                     |           0   | [+0.0, +1.5] | 1/9        |       4 |         0.38 |     1    | +0.7, +0.7, +0.0 | 0/3              |
+| 30% hubs prebunked late (round 3) vs no prebunking      |           0   | [-1.5, +1.5] | 2/9        |       3 |         1    |     1    | -1.0, +1.0, +0.0 | 1/3              |
+| 30% hubs prebunked vs 30% random users prebunked        |           0.5 | [+0.0, +2.0] | 1/9        |       5 |         0.19 |     0.94 | +1.3, +1.7, -0.3 | 1/3              |
+| 30% hubs prebunked late (round 3) vs 30% hubs prebunked |           0   | [-2.0, +0.0] | 2/9        |       3 |         0.75 |     1    | -1.7, +0.3, +0.0 | 1/3              |
 
 ## 3. Indirect protection: agents who were never prebunked and did not seed the rumor
 

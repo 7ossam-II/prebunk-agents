@@ -80,6 +80,14 @@ def cluster_boot_r(df, x, y, cluster, seed=0):
     return np.nanpercentile(r, [2.5, 97.5])
 
 
+def wilcoxon_p(nz):
+    """Signed-rank p on the nonzero differences. The method is pinned so every scipy version agrees:
+    exact for up to 25 cascades, normal approximation with tie correction above that."""
+    if not len(nz):
+        return np.nan
+    return stats.wilcoxon(nz, method="exact" if len(nz) <= 25 else "approx").pvalue
+
+
 def paired_tests(piv, net, pairs):
     """Matched-cascade comparisons x - y (one row of piv per cascade), Holm-adjusted across `pairs`.
     `net` holds the same measure averaged over the headlines of each network: a direction check only,
@@ -92,7 +100,7 @@ def paired_tests(piv, net, pairs):
         nd = net[x] - net[y]
         rows.append({"comparison": f"{COND[x][0]} vs {COND[y][0].lower()}", "hl_diff_pts": round(float(hodges_lehmann(diff)), 1),
                      "ci95_boot": f"[{lo:+.1f}, {hi:+.1f}]", "lower_in": f"{int((diff < 0).sum())}/{len(diff)}",
-                     "n_eff": len(nz), "wilcoxon_p": stats.wilcoxon(nz).pvalue if len(nz) else np.nan,
+                     "n_eff": len(nz), "wilcoxon_p": wilcoxon_p(nz),
                      "by_network": ", ".join(f"{v:+.1f}" for v in nd), "networks_lower": f"{int((nd < 0).sum())}/{len(nd)}"})
     t = pd.DataFrame(rows)
     t["holm_p"] = np.nan
